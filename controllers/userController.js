@@ -8,9 +8,39 @@ import User from '../models/User.js';
 // @route   POST /api/users/register
 // @access  Public
 const registerUser = asyncHandler(async (req, res) => {
-    // ... (rest of the registerUser function)
-});
+    const { name, email, password, role } = req.body;
 
+    const userExists = await User.findOne({ email });
+
+    if (userExists) {
+        res.status(400);
+        throw new Error('User already exists');
+    }
+
+    const user = await User.create({
+        name,
+        email,
+        password, // The pre-save middleware will hash this automatically (NFR-4) [cite: 128]
+        // Ensure role is a valid array of roles (FR-2) [cite: 102]
+        role: Array.isArray(role) ? role : [role],
+    });
+
+    if (user) {
+        // FR-3: The system shall use JWT-based authentication 
+        res.status(201).json({
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            level: user.level,
+            walletBalance: user.walletBalance,
+            token: generateToken(user._id), // Send JWT with the response
+        });
+    } else {
+        res.status(400);
+        throw new Error('Invalid user data');
+    }
+});
 // @desc    Authenticate user & get token (Login)
 // @route   POST /api/users/login
 // @access  Public
